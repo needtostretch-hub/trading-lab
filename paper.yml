@@ -1,0 +1,32 @@
+name: Trading Lab
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 2 * * 2-6'
+permissions:
+  contents: write
+concurrency:
+  group: paper-ledger
+  cancel-in-progress: false
+jobs:
+  update:
+    if: github.event_name == 'workflow_dispatch' || vars.PAPER_ENABLED == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check simulator
+        run: python3 -m unittest -v
+      - name: Refresh paper accounts
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+        run: python3 lab.py
+      - name: Save report and ledger
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add chart.svg README.md accounts.json reports.json balances.csv trades.csv
+          if ! git diff --cached --quiet; then
+            git commit -m "Update paper balances and trades"
+            git push
+          fi
